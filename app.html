@@ -25,35 +25,55 @@
         header {
             background: #000000;
             color: #ffffff;
-            padding: 1.25rem 1rem;
-            text-align: center;
-            justify-content: flex-start; /* Aligns content to the left */
+            padding: 1rem 1.5rem;
             border-bottom: 2px solid #febe00; /* Luxe Gold Accent */
-            font-weight: 700;
-            font-size: 1.25rem;
-            letter-spacing: 1px;
-            text-transform: uppercase;
             box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
-        }
-
-        header span {
-            color: #febe00; /* Gold highlight for 'Wise' */
         }
 
         .header-content {
             max-width: 850px;
             width: 100%;
             margin: 0 auto;
-            text-align: left;
             display: flex;
-            align-items: center; /* Vertically centers the logo and text */
-            gap: 0.75rem; /* Space between the logo and the text */
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .header-left {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            font-weight: 700;
+            font-size: 1.25rem;
+            letter-spacing: 1px;
+            text-transform: uppercase;
+        }
+
+        .header-left span {
+            color: #febe00; /* Gold highlight for 'Wise' */
         }
 
         .header-logo {
-            height: 32px; /* Adjust this height to fit your logo best */
-            width: auto;  /* Maintains the image's aspect ratio */
+            height: 32px; 
+            width: auto;  
             object-fit: contain;
+        }
+
+        /* Auth Button Styling */
+        #auth-btn {
+            background-color: #febe00;
+            color: #000000;
+            border: none;
+            padding: 0.5rem 1.2rem;
+            border-radius: 0.4rem;
+            font-weight: 600;
+            font-size: 0.9rem;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        #auth-btn:hover {
+            background-color: #ffffff;
         }
 
         /* Chat Container */
@@ -138,7 +158,7 @@
             box-shadow: 0 0 0 3px rgba(254, 190, 0, 0.2);
         }
 
-        button {
+        button.send-btn {
             background-color: #000000;
             color: #ffffff;
             border: none;
@@ -150,18 +170,18 @@
             letter-spacing: 0.5px;
         }
 
-        button:hover {
+        button.send-btn:hover {
             background-color: #febe00;
             color: #000000;
         }
 
-        button:disabled {
+        button.send-btn:disabled {
             background-color: #d4d2bc;
             color: #888888;
             cursor: not-allowed;
         }
 
-        /* Scrollbar styling for a cleaner look */
+        /* Scrollbar styling */
         #chat-container::-webkit-scrollbar {
             width: 6px;
         }
@@ -175,9 +195,13 @@
 
     <header>
         <div class="header-content">
-            <!-- Replace 'your-logo.png' with your actual image path or URL -->
-            <img src="https://static.wixstatic.com/media/204910_81645922fcce4e1890204078bc81f513~mv2.png" alt="GrowthWise Logo" class="header-logo">
-            Growth<span>Wise</span> AI
+            <div class="header-left">
+                <img src="https://static.wixstatic.com/media/204910_81645922fcce4e1890204078bc81f513~mv2.png" alt="GrowthWise Logo" class="header-logo">
+                Growth<span>Wise</span> AI
+            </div>
+            <div class="header-right">
+                <button id="auth-btn">Log In</button>
+            </div>
         </div>
     </header>
 
@@ -190,7 +214,7 @@
     <div id="input-container">
         <form id="chat-form">
             <input type="text" id="user-input" placeholder="Type your message here..." autocomplete="off" required>
-            <button type="submit" id="send-btn">Send</button>
+            <button type="submit" id="send-btn" class="send-btn">Send</button>
         </form>
     </div>
 
@@ -199,32 +223,77 @@
         const chatForm = document.getElementById('chat-form');
         const userInput = document.getElementById('user-input');
         const sendBtn = document.getElementById('send-btn');
+        const authBtn = document.getElementById('auth-btn');
 
-        // REPLACE THIS WITH YOUR ACTUAL BACKEND SERVER URL (e.g., https://my-backend.onrender.com/chat)
         const BACKEND_URL = 'https://parentingabsolute.com/_functions/addNewMsg';
+        const WIX_LOGIN_PAGE = 'https://www.parentingabsolute.com/login'; // Replace with your actual Wix login page URL
 
+        // 1. Check Auth State on Page Load
+        window.addEventListener('DOMContentLoaded', () => {
+            const urlParams = new URLSearchParams(window.location.search);
+            const incomingToken = urlParams.get('token');
+
+            // If Wix sent a token back via query params
+            if (incomingToken) {
+                sessionStorage.setItem('jwt_token', incomingToken);
+                // Clean the token out of the URL bar for security/cleanliness
+                window.history.replaceState({}, document.title, window.location.pathname);
+            }
+
+            // Update UI based on whether token exists
+            const currentToken = sessionStorage.getItem('jwt_token');
+            if (currentToken) {
+                authBtn.textContent = 'Log Out';
+            } else {
+                authBtn.textContent = 'Log In';
+            }
+        });
+
+        // 2. Handle Login / Logout Button Click
+        authBtn.addEventListener('click', () => {
+            const currentToken = sessionStorage.getItem('jwt_token');
+            
+            if (currentToken) {
+                // LOGOUT: Clear storage and reload
+                sessionStorage.removeItem('jwt_token');
+                window.location.reload();
+            } else {
+                // LOGIN: Encode current page URL and send to Wix
+                const currentUrl = window.location.href;
+                const encodedUrl = encodeURIComponent(currentUrl);
+                
+                // Redirects user to Wix login with the return URL attached
+                window.location.href = `${WIX_LOGIN_PAGE}?redirectUrl=${encodedUrl}`;
+            }
+        });
+
+        // 3. Handle Chat Submission
         chatForm.addEventListener('submit', async (e) => {
             e.preventDefault();
             
             const prompt = userInput.value.trim();
             if (!prompt) return;
 
-            // 1. Append User Message to UI
+            const token = sessionStorage.getItem('jwt_token');
+
             appendMessage(prompt, 'user-message');
             userInput.value = '';
             userInput.disabled = true;
             sendBtn.disabled = true;
 
-            // 2. Append Loading Placeholder for AI
             const loadingId = appendMessage('Thinking...', 'ai-message loading');
 
             try {
-                // 3. Send request to your backend server
+                const headers = { 'Content-Type': 'application/json' };
+                
+                // Attach JWT if available
+                if (token) {
+                    headers['Authorization'] = `Bearer ${token}`;
+                }
+
                 const response = await fetch(BACKEND_URL, {
                     method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json'
-                    },
+                    headers: headers,
                     body: JSON.stringify({ prompt: prompt })
                 });
 
@@ -233,15 +302,12 @@
                 }
 
                 const data = await response.json();
-                
-                // Assuming your backend returns JSON like: { response: "AI text here" }
                 updateMessage(loadingId, data.response, 'ai-message');
 
             } catch (error) {
                 console.error(error);
                 updateMessage(loadingId, 'Error: Could not connect to the server.', 'ai-message');
             } finally {
-                // Re-enable inputs
                 userInput.disabled = false;
                 sendBtn.disabled = false;
                 userInput.focus();
@@ -254,7 +320,7 @@
             messageDiv.textContent = text;
             chatContainer.appendChild(messageDiv);
             chatContainer.scrollTop = chatContainer.scrollHeight;
-            return messageDiv; // Return element so we can update it if it's a loading state
+            return messageDiv;
         }
 
         function updateMessage(element, text, className) {
