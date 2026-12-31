@@ -259,8 +259,9 @@
         const authBtn = document.getElementById('auth-btn');
         const welcomeScreen = document.getElementById('welcome-screen');
 
-        const BACKEND_URL = 'https://parentingabsolute.com/_functions/addNewMsg';
-        const WIX_LOGIN_PAGE = 'https://www.parentingabsolute.com/'; 
+        const ss1 = 'https://parentingabsolute.com/_functions/addNewMsg';
+        const ss2 = 'https://parentingabsolute.com/_functions/genChatMessages';
+        const ls1 = 'https://www.parentingabsolute.com/'; 
 
         // 1. Check Auth State on Page Load
         window.addEventListener('DOMContentLoaded', () => {
@@ -275,6 +276,16 @@
             const currentToken = localStorage.getItem('jwt_token');
             if (currentToken) {
                 authBtn.textContent = 'Log Out';
+                const qt = encodeURIComponent(`Bearer ${currentToken}`)
+                const response = await fetch(ss1+"?authorization="+qt);
+
+                if (!response.ok) {
+                    console.err("No Messages");
+                    //throw new Error('Failed to get response from server.');
+                }
+
+                const mL = await response.json();
+                console.log(mL);
             } else {
                 authBtn.textContent = 'Log In';
             }
@@ -328,7 +339,7 @@
                     headers['Authorization'] = `Bearer ${token}`;
                 }
 
-                const response = await fetch(BACKEND_URL, {
+                const response = await fetch(ss1, {
                     method: 'POST',
                     headers: headers,
                     body: JSON.stringify({ message: prompt, toUser: "mxx-xyt" })
