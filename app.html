@@ -276,8 +276,7 @@
             const currentToken = localStorage.getItem('jwt_token');
             if (currentToken) {
                 authBtn.textContent = 'Log Out';
-                const qt = encodeURIComponent(`Bearer ${currentToken}`)
-                const response = await fetch(ss1, {
+                const response = await fetch(ss2, {
                   method: 'GET',
                   headers: {
                     'Content-Type': 'application/json',
