@@ -292,7 +292,9 @@
                 }
 
                 const mL = await response.json();
-                console.log(mL);
+                mL.forEach(m => {
+                    appendMessage(m.content, m.role==="assistant"?"ai-message":"user-message");
+                });
             } else {
                 authBtn.textContent = 'Log In';
             }
