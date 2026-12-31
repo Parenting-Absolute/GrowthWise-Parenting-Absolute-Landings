@@ -264,7 +264,7 @@
         const ls1 = 'https://www.parentingabsolute.com/'; 
 
         // 1. Check Auth State on Page Load
-        window.addEventListener('DOMContentLoaded', () => {
+        window.addEventListener('DOMContentLoaded', async () => {
             const urlParams = new URLSearchParams(window.location.search);
             const incomingToken = urlParams.get('a');
 
