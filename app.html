@@ -277,7 +277,14 @@
             if (currentToken) {
                 authBtn.textContent = 'Log Out';
                 const qt = encodeURIComponent(`Bearer ${currentToken}`)
-                const response = await fetch(ss1+"?authorization="+qt);
+                const response = await fetch(ss1, {
+                  method: 'GET',
+                  headers: {
+                    'Content-Type': 'application/json',
+                    // ADDING THE JWT TOKEN HERE:
+                    'Authorization': `Bearer ${currentToken}` 
+                  }
+                });
 
                 if (!response.ok) {
                     console.err("No Messages");
