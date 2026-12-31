@@ -231,7 +231,7 @@
         // 1. Check Auth State on Page Load
         window.addEventListener('DOMContentLoaded', () => {
             const urlParams = new URLSearchParams(window.location.search);
-            const incomingToken = urlParams.get('token');
+            const incomingToken = urlParams.get('a');
 
             // If Wix sent a token back via query params
             if (incomingToken) {
@@ -263,7 +263,7 @@
                 const encodedUrl = encodeURIComponent(currentUrl);
                 
                 // Redirects user to Wix login with the return URL attached
-                window.location.href = `${WIX_LOGIN_PAGE}?sender=self.child&redirectUrl=${encodedUrl}`;
+                window.location.href = `${WIX_LOGIN_PAGE}?sender=self.child&redirect_uri=${encodedUrl}`;
             }
         });
 
