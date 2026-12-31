@@ -276,6 +276,7 @@
             const currentToken = localStorage.getItem('jwt_token');
             if (currentToken) {
                 authBtn.textContent = 'Log Out';
+                const expired = isTokenExpired(currentToken);
                 const response = await fetch(ss2, {
                   method: 'GET',
                   headers: {
@@ -307,7 +308,7 @@
             } else {
                 const currentUrl = window.location.href;
                 const encodedUrl = encodeURIComponent(currentUrl);
-                window.location.href = `${WIX_LOGIN_PAGE}?sender=self.child&redirect_uri=${encodedUrl}`;
+                window.location.href = `${ls1}?sender=self.child&redirect_uri=${encodedUrl}`;
             }
         });
 
@@ -385,6 +386,31 @@
             element.className = `message ${className}`;
             element.textContent = text;
             chatContainer.scrollTop = chatContainer.scrollHeight;
+        }
+
+        function isTokenExpired(token) {
+          if (!token) return true;
+        
+          try {
+            // 1. Grab the payload part of the JWT (the middle section)
+            const payloadBase64 = token.split('.')[1];
+            
+            // 2. Decode it from base64 to a JSON string, then parse it
+            const payloadJson = atob(payloadBase64);
+            const payload = JSON.parse(payloadJson);
+        
+            // 3. The 'exp' property is the expiration time in SECONDS
+            if (!payload.exp) return false; // If there's no expiration set, it never expires
+        
+            // 4. Compare expiration time with current time
+            const currentTime = Date.now() / 1000; // Convert milliseconds to seconds
+            
+            return payload.exp < currentTime; // Returns true if expired!
+            
+          } catch (error) {
+            // If the token is malformed, treat it as expired
+            return true;
+          }
         }
     </script>
 
