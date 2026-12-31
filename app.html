@@ -242,6 +242,7 @@
 
             // Update UI based on whether token exists
             const currentToken = sessionStorage.getItem('jwt_token');
+            console.log(currentToken)
             if (currentToken) {
                 authBtn.textContent = 'Log Out';
             } else {
