@@ -87,6 +87,36 @@
             max-width: 850px;
             width: 100%;
             margin: 0 auto;
+            position: relative;
+        }
+
+        /* Modern Welcome Screen */
+        #welcome-screen {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            margin: auto; /* Centers it perfectly inside the flex container */
+            padding: 2rem;
+            max-width: 600px;
+        }
+
+        #welcome-screen h1 {
+            font-size: 2rem;
+            font-weight: 700;
+            color: #1a1a1a;
+            margin-bottom: 0.5rem;
+        }
+
+        #welcome-screen h1 span {
+            color: #b38600; /* Slightly deeper gold for readability on cream bg */
+        }
+
+        #welcome-screen p {
+            font-size: 1.05rem;
+            color: #555555;
+            line-height: 1.5;
         }
 
         /* Message Bubbles */
@@ -205,9 +235,12 @@
         </div>
     </header>
 
-    <!-- Chat History -->
+    <!-- Chat History / Welcome screen container -->
     <div id="chat-container">
-        <div class="message ai-message">Welcome to GrowthWise. How may I assist your journey today?</div>
+        <div id="welcome-screen">
+            <h1>Hello, how can I help you today?</h1>
+            <p>Welcome to GrowthWise. Ask a question, explore ideas, or start your journey right here.</p>
+        </div>
     </div>
 
     <!-- Input Form -->
@@ -224,25 +257,22 @@
         const userInput = document.getElementById('user-input');
         const sendBtn = document.getElementById('send-btn');
         const authBtn = document.getElementById('auth-btn');
+        const welcomeScreen = document.getElementById('welcome-screen');
 
         const BACKEND_URL = 'https://parentingabsolute.com/_functions/addNewMsg';
-        const WIX_LOGIN_PAGE = 'https://www.parentingabsolute.com/'; // Replace with your actual Wix login page URL
+        const WIX_LOGIN_PAGE = 'https://www.parentingabsolute.com/'; 
 
         // 1. Check Auth State on Page Load
         window.addEventListener('DOMContentLoaded', () => {
             const urlParams = new URLSearchParams(window.location.search);
             const incomingToken = urlParams.get('a');
 
-            // If Wix sent a token back via query params
             if (incomingToken) {
                 localStorage.setItem('jwt_token', incomingToken);
-                // Clean the token out of the URL bar for security/cleanliness
                 window.history.replaceState({}, document.title, window.location.pathname);
             }
 
-            // Update UI based on whether token exists
             const currentToken = localStorage.getItem('jwt_token');
-            console.log(currentToken)
             if (currentToken) {
                 authBtn.textContent = 'Log Out';
             } else {
@@ -255,18 +285,25 @@
             const currentToken = localStorage.getItem('jwt_token');
             
             if (currentToken) {
-                // LOGOUT: Clear storage and reload
                 localStorage.removeItem('jwt_token');
                 window.location.reload();
             } else {
-                // LOGIN: Encode current page URL and send to Wix
                 const currentUrl = window.location.href;
                 const encodedUrl = encodeURIComponent(currentUrl);
-                
-                // Redirects user to Wix login with the return URL attached
                 window.location.href = `${WIX_LOGIN_PAGE}?sender=self.child&redirect_uri=${encodedUrl}`;
             }
         });
+
+        // Helper to check and hide/show welcome screen
+        function checkWelcomeScreen() {
+            // Check if there are actual message bubbles inside the container
+            const hasMessages = chatContainer.querySelectorAll('.message').length > 0;
+            if (hasMessages) {
+                welcomeScreen.style.display = 'none';
+            } else {
+                welcomeScreen.style.display = 'flex';
+            }
+        }
 
         // 3. Handle Chat Submission
         chatForm.addEventListener('submit', async (e) => {
@@ -287,7 +324,6 @@
             try {
                 const headers = { 'Content-Type': 'application/json' };
                 
-                // Attach JWT if available
                 if (token) {
                     headers['Authorization'] = `Bearer ${token}`;
                 }
@@ -295,7 +331,7 @@
                 const response = await fetch(BACKEND_URL, {
                     method: 'POST',
                     headers: headers,
-                    body: JSON.stringify({ message:prompt,toUser:"mxx-xyt" })
+                    body: JSON.stringify({ message: prompt, toUser: "mxx-xyt" })
                 });
 
                 if (!response.ok) {
@@ -320,6 +356,10 @@
             messageDiv.className = `message ${className}`;
             messageDiv.textContent = text;
             chatContainer.appendChild(messageDiv);
+            
+            // Hide welcome screen when a message is added
+            checkWelcomeScreen();
+            
             chatContainer.scrollTop = chatContainer.scrollHeight;
             return messageDiv;
         }
