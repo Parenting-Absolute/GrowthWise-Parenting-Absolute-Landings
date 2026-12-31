@@ -235,13 +235,13 @@
 
             // If Wix sent a token back via query params
             if (incomingToken) {
-                sessionStorage.setItem('jwt_token', incomingToken);
+                localStorage.setItem('jwt_token', incomingToken);
                 // Clean the token out of the URL bar for security/cleanliness
                 window.history.replaceState({}, document.title, window.location.pathname);
             }
 
             // Update UI based on whether token exists
-            const currentToken = sessionStorage.getItem('jwt_token');
+            const currentToken = localStorage.getItem('jwt_token');
             console.log(currentToken)
             if (currentToken) {
                 authBtn.textContent = 'Log Out';
@@ -252,11 +252,11 @@
 
         // 2. Handle Login / Logout Button Click
         authBtn.addEventListener('click', () => {
-            const currentToken = sessionStorage.getItem('jwt_token');
+            const currentToken = localStorage.getItem('jwt_token');
             
             if (currentToken) {
                 // LOGOUT: Clear storage and reload
-                sessionStorage.removeItem('jwt_token');
+                localStorage.removeItem('jwt_token');
                 window.location.reload();
             } else {
                 // LOGIN: Encode current page URL and send to Wix
@@ -275,7 +275,7 @@
             const prompt = userInput.value.trim();
             if (!prompt) return;
 
-            const token = sessionStorage.getItem('jwt_token');
+            const token = localStorage.getItem('jwt_token');
 
             appendMessage(prompt, 'user-message');
             userInput.value = '';
