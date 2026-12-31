@@ -295,7 +295,7 @@
                 const response = await fetch(BACKEND_URL, {
                     method: 'POST',
                     headers: headers,
-                    body: JSON.stringify({ prompt: prompt })
+                    body: JSON.stringify({ message:prompt,toUser:"mxx-xyt" })
                 });
 
                 if (!response.ok) {
