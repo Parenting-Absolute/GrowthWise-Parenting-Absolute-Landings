@@ -371,6 +371,7 @@
 
             const mL = await response.json();
             for (var i=mL.length; i>=0; i--) {
+                const m = mL[i];
                 appendMessage(m.content, m.role==="assistant"?"ai-message":"user-message");
             }
         }
