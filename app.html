@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>GrowthWise AI Chat</title>
+    <title>GrowthWise</title>
     <!-- Include Marked.js for Markdown parsing -->
     <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
     <style>
@@ -274,15 +274,34 @@
         const sendBtn = document.getElementById('send-btn');
         const authBtn = document.getElementById('auth-btn');
         const welcomeScreen = document.getElementById('welcome-screen');
+        const assistantSelect = document.getElementById('assistant-select'); // NEW
 
-        const ss1 = 'https://parentingabsolute.com/_functions/addNewMsg';
-        const ss2 = 'https://parentingabsolute.com/_functions/genChatMessages';
-        const ls1 = 'https://www.parentingabsolute.com/'; 
+        // Configuration Map for different models/assistants
+        const assistantsConfig = {
+            assistant: {
+                name: "GrowthWise Assistant",
+                welcomeTitle: "Hello, how can I help you today?",
+                welcomeText: "Welcome to GrowthWise. Ask a question, explore ideas, or start your journey right here.",
+                postEndpoint: 'https://parentingabsolute.com/_functions/addNewMsg',
+                getEndpoint: 'https://parentingabsolute.com/_functions/genChatMessages',
+                toUserPayload: "mxx-xyt"
+            },
+            strategy: {
+                name: "Strategy Companion",
+                welcomeTitle: "Ready to map out your strategy?",
+                welcomeText: "Let's build your growth framework. Ask for strategic planning, marketing insights, or operational roadmaps.",
+                // Replace these with your actual Strategy Companion endpoints if different:
+                postEndpoint: 'https://parentingabsolute.com/_functions/chatThread', 
+                getEndpoint: 'https://parentingabsolute.com/_functions/genStrategyMessages',
+                toUserPayload: "strategy-companion-id"
+            }
+        };
 
-        // Track active polling interval so we can clear it if needed
+        // Active State tracking
+        let currentMode = 'assistant';
         let activePollInterval = null;
 
-        // 1. Check Auth State on Page Load
+        // 1. Check Auth State & URL params on Page Load
         window.addEventListener('DOMContentLoaded', async () => {
             const urlParams = new URLSearchParams(window.location.search);
             const incomingToken = urlParams.get('a');
@@ -295,13 +314,36 @@
             const currentToken = localStorage.getItem('jwt_token');
             if (currentToken) {
                 authBtn.textContent = 'Log Out';
-                await reloadMessages(currentToken);
+                await switchMode(currentMode, currentToken); // Initialize default mode
             } else {
                 authBtn.textContent = 'Log In';
             }
         });
 
-        // 2. Handle Login / Logout Button Click
+        // 2. Handle Assistant Switcher Dropdown Change
+        assistantSelect.addEventListener('change', async (e) => {
+            currentMode = e.target.value;
+            const token = localStorage.getItem('jwt_token');
+            
+            // Clear current chat view & polling
+            if (activePollInterval) clearInterval(activePollInterval);
+            chatContainer.innerHTML = '';
+            
+            // Re-inject Welcome Screen HTML dynamically based on config
+            const config = assistantsConfig[currentMode];
+            chatContainer.innerHTML = `
+                <div id="welcome-screen" style="display: flex;">
+                    <h1>${config.welcomeTitle}</h1>
+                    <p>${config.welcomeText}</p>
+                </div>
+            `;
+
+            if (token) {
+                await reloadMessages(token);
+            }
+        });
+
+        // 3. Handle Auth Button Click
         authBtn.addEventListener('click', () => {
             const currentToken = localStorage.getItem('jwt_token');
             if (currentToken) {
@@ -309,24 +351,25 @@
                 window.location.reload();
             } else {
                 const currentUrl = window.location.href;
-                const encodedUrl = encodeURIComponent(currentUrl);
-                window.location.href = `${ls1}?sender=self.child&redirect_uri=${encodedUrl}`;
+                window.location.href = `https://www.parentingabsolute.com/?sender=self.child&redirect_uri=${encodeURIComponent(currentUrl)}`;
             }
         });
 
         function checkWelcomeScreen() {
+            const welcomeEl = document.getElementById('welcome-screen');
+            if(!welcomeEl) return;
             const hasMessages = chatContainer.querySelectorAll('.message').length > 0;
-            welcomeScreen.style.display = hasMessages ? 'none' : 'flex';
+            welcomeEl.style.display = hasMessages ? 'none' : 'flex';
         }
 
-        // 3. Handle Chat Submission
+        // 4. Handle Chat Submission using Active Config
         chatForm.addEventListener('submit', async (e) => {
             e.preventDefault();
-            
             const prompt = userInput.value.trim();
             if (!prompt) return;
 
             const token = localStorage.getItem('jwt_token');
+            const config = assistantsConfig[currentMode];
 
             appendMessage(prompt, 'user-message', false);
             userInput.value = '';
@@ -339,17 +382,14 @@
                 const headers = { 'Content-Type': 'application/json' };
                 if (token) headers['Authorization'] = `Bearer ${token}`;
 
-                const response = await fetch(ss1, {
+                const response = await fetch(config.postEndpoint, {
                     method: 'POST',
                     headers: headers,
-                    body: JSON.stringify({ message: prompt, toUser: "mxx-xyt" })
+                    body: JSON.stringify({ message: prompt, toUser: config.toUserPayload })
                 });
 
-                if (!response.ok) {
-                    throw new Error('Failed to send message to server.');
-                }
+                if (!response.ok) throw new Error('Failed to send message.');
 
-                // Start Polling for the AI response
                 startPolling(token, loadingId);
 
             } catch (error) {
@@ -359,21 +399,19 @@
             }
         });
 
-        // 4. Intelligent Polling Mechanism
+        // 5. Polling Mechanism using Active Config Endpoints
         function startPolling(token, loadingElement) {
             let pollAttempts = 0;
-            const maxAttempts = 30; // Stop polling after ~60 seconds (30 * 2s)
+            const maxAttempts = 30;
+            const config = assistantsConfig[currentMode];
 
             if (activePollInterval) clearInterval(activePollInterval);
-
-            // Fetch the initial count of messages before submission so we know when a new AI response arrives
-            let initialMessageCount = chatContainer.querySelectorAll('.message').length;
 
             activePollInterval = setInterval(async () => {
                 pollAttempts++;
 
                 try {
-                    const response = await fetch(ss2, {
+                    const response = await fetch(config.getEndpoint, {
                         method: 'GET',
                         headers: {
                             'Content-Type': 'application/json',
@@ -383,46 +421,40 @@
 
                     if (response.ok) {
                         const mL = await response.json();
-                        
-                        // Check if the latest message is from the assistant and wasn't there before
                         if (mL && mL.length > 0) {
-                            const latestMsg = mL[0]; // Assuming index 0 is the newest message
-                            
+                            const latestMsg = mL[0]; 
                             if (latestMsg.role === "assistant") {
-                                // Clear loading bubble and refresh messages
                                 clearInterval(activePollInterval);
                                 loadingElement.remove();
                                 
-                                // Re-render chat history fresh from server
                                 chatContainer.innerHTML = '';
                                 for (let i = mL.length - 1; i >= 0; i--) {
                                     const m = mL[i];
                                     appendMessage(m.content, m.role === "assistant" ? "ai-message" : "user-message", m.role === "assistant");
                                 }
-                                
                                 unlockInput();
                                 return;
                             }
                         }
                     }
                 } catch (err) {
-                    console.warn("Polling attempt failed, retrying...", err);
+                    console.warn("Polling retry...", err);
                 }
 
-                // Timeout threshold check
                 if (pollAttempts >= maxAttempts) {
                     clearInterval(activePollInterval);
-                    updateMessage(loadingElement, 'Response took too long. Please refresh the page.', 'ai-message', false);
+                    updateMessage(loadingElement, 'Response took too long. Please try again.', 'ai-message', false);
                     unlockInput();
                 }
-            }, 2000); // Poll every 2 seconds
+            }, 2000);
         }
 
         async function reloadMessages(currentToken) {
             if (isTokenExpired(currentToken)) return;
+            const config = assistantsConfig[currentMode];
 
             try {
-                const response = await fetch(ss2, {
+                const response = await fetch(config.getEndpoint, {
                   method: 'GET',
                   headers: {
                     'Content-Type': 'application/json',
@@ -440,6 +472,11 @@
             } catch (error) {
                 console.error("Could not load history", error);
             }
+        }
+
+        async function switchMode(mode, token) {
+            currentMode = mode;
+            await reloadMessages(token);
         }
 
         function appendMessage(text, className, isMarkdown = false) {
@@ -481,8 +518,7 @@
                 const payloadJson = atob(payloadBase64);
                 const payload = JSON.parse(payloadJson);
                 if (!payload.exp) return false;
-                const currentTime = Date.now() / 1000;
-                return payload.exp < currentTime;
+                return payload.exp < (Date.now() / 1000);
             } catch (error) {
                 return true;
             }
