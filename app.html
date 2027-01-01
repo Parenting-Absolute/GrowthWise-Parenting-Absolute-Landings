@@ -276,7 +276,7 @@
             const currentToken = localStorage.getItem('jwt_token');
             if (currentToken) {
                 authBtn.textContent = 'Log Out';
-                await reloadMessages();
+                await reloadMessages(currentToken);
             } else {
                 authBtn.textContent = 'Log In';
             }
