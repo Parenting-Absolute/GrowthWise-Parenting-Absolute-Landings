@@ -4,6 +4,8 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>GrowthWise AI Chat</title>
+    <!-- Include Marked.js for Markdown parsing -->
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
     <style>
         /* CSS Reset & Layout */
         * {
@@ -97,7 +99,7 @@
             align-items: center;
             justify-content: center;
             text-align: center;
-            margin: auto; /* Centers it perfectly inside the flex container */
+            margin: auto;
             padding: 2rem;
             max-width: 600px;
         }
@@ -110,7 +112,7 @@
         }
 
         #welcome-screen h1 span {
-            color: #b38600; /* Slightly deeper gold for readability on cream bg */
+            color: #b38600;
         }
 
         #welcome-screen p {
@@ -126,7 +128,6 @@
             max-width: 75%;
             line-height: 1.6;
             word-wrap: break-word;
-            white-space: pre-wrap;
             box-shadow: 0 2px 5px rgba(0, 0, 0, 0.03);
             font-size: 0.95rem;
         }
@@ -137,6 +138,7 @@
             align-self: flex-end;
             border-bottom-right-radius: 0.1rem;
             border: 1px solid #333;
+            white-space: pre-wrap; /* Keeps formatting for raw user plain text */
         }
 
         .ai-message {
@@ -146,6 +148,14 @@
             border: 1px solid #e2e0c8;
             border-bottom-left-radius: 0.1rem;
         }
+
+        /* Markdown Styles inside AI Messages */
+        .ai-message p { margin-bottom: 0.75rem; }
+        .ai-message p:last-child { margin-bottom: 0; }
+        .ai-message ul, .ai-message ol { margin-left: 1.5rem; margin-bottom: 0.75rem; }
+        .ai-message code { background: #f4f3e6; padding: 0.2rem 0.4rem; border-radius: 4px; font-size: 0.85rem; }
+        .ai-message pre { background: #f4f3e6; padding: 0.75rem; border-radius: 6px; overflow-x: auto; margin-bottom: 0.75rem; }
+        .ai-message pre code { background: transparent; padding: 0; }
 
         .ai-message.loading {
             color: #777777;
@@ -235,7 +245,6 @@
         </div>
     </header>
 
-    <!-- Chat History / Welcome screen container -->
     <div id="chat-container">
         <div id="welcome-screen">
             <h1>Hello, how can I help you today?</h1>
@@ -243,7 +252,6 @@
         </div>
     </div>
 
-    <!-- Input Form -->
     <div id="input-container">
         <form id="chat-form">
             <input type="text" id="user-input" placeholder="Type your message here..." autocomplete="off" required>
@@ -262,6 +270,9 @@
         const ss1 = 'https://parentingabsolute.com/_functions/addNewMsg';
         const ss2 = 'https://parentingabsolute.com/_functions/genChatMessages';
         const ls1 = 'https://www.parentingabsolute.com/'; 
+
+        // Track active polling interval so we can clear it if needed
+        let activePollInterval = null;
 
         // 1. Check Auth State on Page Load
         window.addEventListener('DOMContentLoaded', async () => {
@@ -285,7 +296,6 @@
         // 2. Handle Login / Logout Button Click
         authBtn.addEventListener('click', () => {
             const currentToken = localStorage.getItem('jwt_token');
-            
             if (currentToken) {
                 localStorage.removeItem('jwt_token');
                 window.location.reload();
@@ -296,15 +306,9 @@
             }
         });
 
-        // Helper to check and hide/show welcome screen
         function checkWelcomeScreen() {
-            // Check if there are actual message bubbles inside the container
             const hasMessages = chatContainer.querySelectorAll('.message').length > 0;
-            if (hasMessages) {
-                welcomeScreen.style.display = 'none';
-            } else {
-                welcomeScreen.style.display = 'flex';
-            }
+            welcomeScreen.style.display = hasMessages ? 'none' : 'flex';
         }
 
         // 3. Handle Chat Submission
@@ -316,19 +320,16 @@
 
             const token = localStorage.getItem('jwt_token');
 
-            appendMessage(prompt, 'user-message');
+            appendMessage(prompt, 'user-message', false);
             userInput.value = '';
             userInput.disabled = true;
             sendBtn.disabled = true;
 
-            const loadingId = appendMessage('Thinking...', 'ai-message loading');
+            const loadingId = appendMessage('Thinking...', 'ai-message loading', false);
 
             try {
                 const headers = { 'Content-Type': 'application/json' };
-                
-                if (token) {
-                    headers['Authorization'] = `Bearer ${token}`;
-                }
+                if (token) headers['Authorization'] = `Bearer ${token}`;
 
                 const response = await fetch(ss1, {
                     method: 'POST',
@@ -337,90 +338,147 @@
                 });
 
                 if (!response.ok) {
-                    throw new Error('Failed to get response from server.');
+                    throw new Error('Failed to send message to server.');
                 }
 
-                const data = await response.json();
-                setTimeout(async () => await reloadMessages(token), 3000);
+                // Start Polling for the AI response
+                startPolling(token, loadingId);
 
             } catch (error) {
                 console.error(error);
-                updateMessage(loadingId, 'Error: Could not connect to the server.', 'ai-message');
-            } finally {
-                userInput.disabled = false;
-                sendBtn.disabled = false;
-                userInput.focus();
+                updateMessage(loadingId, 'Error: Could not connect to the server.', 'ai-message', false);
+                unlockInput();
             }
         });
 
+        // 4. Intelligent Polling Mechanism
+        function startPolling(token, loadingElement) {
+            let pollAttempts = 0;
+            const maxAttempts = 30; // Stop polling after ~60 seconds (30 * 2s)
+
+            if (activePollInterval) clearInterval(activePollInterval);
+
+            // Fetch the initial count of messages before submission so we know when a new AI response arrives
+            let initialMessageCount = chatContainer.querySelectorAll('.message').length;
+
+            activePollInterval = setInterval(async () => {
+                pollAttempts++;
+
+                try {
+                    const response = await fetch(ss2, {
+                        method: 'GET',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'Authorization': `Bearer ${token}`
+                        }
+                    });
+
+                    if (response.ok) {
+                        const mL = await response.json();
+                        
+                        // Check if the latest message is from the assistant and wasn't there before
+                        if (mL && mL.length > 0) {
+                            const latestMsg = mL[0]; // Assuming index 0 is the newest message
+                            
+                            if (latestMsg.role === "assistant") {
+                                // Clear loading bubble and refresh messages
+                                clearInterval(activePollInterval);
+                                loadingElement.remove();
+                                
+                                // Re-render chat history fresh from server
+                                chatContainer.innerHTML = '';
+                                for (let i = mL.length - 1; i >= 0; i--) {
+                                    const m = mL[i];
+                                    appendMessage(m.content, m.role === "assistant" ? "ai-message" : "user-message", m.role === "assistant");
+                                }
+                                
+                                unlockInput();
+                                return;
+                            }
+                        }
+                    }
+                } catch (err) {
+                    console.warn("Polling attempt failed, retrying...", err);
+                }
+
+                // Timeout threshold check
+                if (pollAttempts >= maxAttempts) {
+                    clearInterval(activePollInterval);
+                    updateMessage(loadingElement, 'Response took too long. Please refresh the page.', 'ai-message', false);
+                    unlockInput();
+                }
+            }, 2000); // Poll every 2 seconds
+        }
+
         async function reloadMessages(currentToken) {
-            const expired = isTokenExpired(currentToken);
-            const response = await fetch(ss2, {
-              method: 'GET',
-              headers: {
-                'Content-Type': 'application/json',
-                // ADDING THE JWT TOKEN HERE:
-                'Authorization': `Bearer ${currentToken}` 
-              }
-            });
+            if (isTokenExpired(currentToken)) return;
 
-            if (!response.ok) {
-                console.err("No Messages");
-                //throw new Error('Failed to get response from server.');
-            }
+            try {
+                const response = await fetch(ss2, {
+                  method: 'GET',
+                  headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': `Bearer ${currentToken}` 
+                  }
+                });
 
-            const mL = await response.json();
-            for (var i=mL.length-1; i>=0; i--) {
-                const m = mL[i];
-                console.log(m);
-                appendMessage(m.content, m.role==="assistant"?"ai-message":"user-message");
+                if (!response.ok) throw new Error('Failed to fetch messages');
+
+                const mL = await response.json();
+                for (let i = mL.length - 1; i >= 0; i--) {
+                    const m = mL[i];
+                    appendMessage(m.content, m.role === "assistant" ? "ai-message" : "user-message", m.role === "assistant");
+                }
+            } catch (error) {
+                console.error("Could not load history", error);
             }
         }
 
-        function appendMessage(text, className) {
+        function appendMessage(text, className, isMarkdown = false) {
             const messageDiv = document.createElement('div');
             messageDiv.className = `message ${className}`;
-            messageDiv.textContent = text;
+            
+            if (isMarkdown) {
+                messageDiv.innerHTML = marked.parse(text);
+            } else {
+                messageDiv.textContent = text;
+            }
+
             chatContainer.appendChild(messageDiv);
-            
-            // Hide welcome screen when a message is added
             checkWelcomeScreen();
-            
             chatContainer.scrollTop = chatContainer.scrollHeight;
             return messageDiv;
         }
 
-        function updateMessage(element, text, className) {
+        function updateMessage(element, text, className, isMarkdown = false) {
             element.className = `message ${className}`;
-            element.textContent = text;
+            if (isMarkdown) {
+                element.innerHTML = marked.parse(text);
+            } else {
+                element.textContent = text;
+            }
             chatContainer.scrollTop = chatContainer.scrollHeight;
         }
 
+        function unlockInput() {
+            userInput.disabled = false;
+            sendBtn.disabled = false;
+            userInput.focus();
+        }
+
         function isTokenExpired(token) {
-          if (!token) return true;
-        
-          try {
-            // 1. Grab the payload part of the JWT (the middle section)
-            const payloadBase64 = token.split('.')[1];
-            
-            // 2. Decode it from base64 to a JSON string, then parse it
-            const payloadJson = atob(payloadBase64);
-            const payload = JSON.parse(payloadJson);
-        
-            // 3. The 'exp' property is the expiration time in SECONDS
-            if (!payload.exp) return false; // If there's no expiration set, it never expires
-        
-            // 4. Compare expiration time with current time
-            const currentTime = Date.now() / 1000; // Convert milliseconds to seconds
-            
-            return payload.exp < currentTime; // Returns true if expired!
-            
-          } catch (error) {
-            // If the token is malformed, treat it as expired
-            return true;
-          }
+            if (!token) return true;
+            try {
+                const payloadBase64 = token.split('.')[1];
+                const payloadJson = atob(payloadBase64);
+                const payload = JSON.parse(payloadJson);
+                if (!payload.exp) return false;
+                const currentTime = Date.now() / 1000;
+                return payload.exp < currentTime;
+            } catch (error) {
+                return true;
+            }
         }
     </script>
-
 </body>
 </html>
