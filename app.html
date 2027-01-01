@@ -353,7 +353,7 @@
             }
         });
 
-        async function reloadMessages() {
+        async function reloadMessages(currentToken) {
             const expired = isTokenExpired(currentToken);
             const response = await fetch(ss2, {
               method: 'GET',
