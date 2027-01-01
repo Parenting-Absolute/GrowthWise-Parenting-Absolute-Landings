@@ -237,7 +237,15 @@
         <div class="header-content">
             <div class="header-left">
                 <img src="https://static.wixstatic.com/media/204910_81645922fcce4e1890204078bc81f513~mv2.png" alt="GrowthWise Logo" class="header-logo">
-                Growth<span>Wise</span> AI
+                Growth<span>Wise</span>
+            </div>
+            <!-- NEW: Assistant / Model Switcher -->
+            <div class="header-center" style="display: flex; align-items: center; gap: 0.5rem;">
+                <label for="assistant-select" style="font-size: 0.85rem; color: #febe00; font-weight: 600;">Mode:</label>
+                <select id="assistant-select" style="background: #1a1a1a; color: #fff; border: 1px solid #febe00; padding: 0.3rem 0.6rem; border-radius: 4px; font-size: 0.85rem; outline: none; cursor: pointer;">
+                    <option value="assistant">GrowthWise Assistant</option>
+                    <option value="strategy">Strategy Companion</option>
+                </select>
             </div>
             <div class="header-right">
                 <button id="auth-btn">Log In</button>
