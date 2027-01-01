@@ -370,9 +370,9 @@
             }
 
             const mL = await response.json();
-            mL.forEach(m => {
+            for (var i=mL.length; i>=0; i--) {
                 appendMessage(m.content, m.role==="assistant"?"ai-message":"user-message");
-            });
+            }
         }
 
         function appendMessage(text, className) {
